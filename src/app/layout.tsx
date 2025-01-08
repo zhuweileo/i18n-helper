@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { AntdRegistry } from "@ant-design/nextjs-registry";
+import { Breadcrumb, Layout, Menu, theme } from "antd";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+import { Header, Content, Footer } from "antd/es/layout/layout";
+import BreadcrumbItem from "antd/es/breadcrumb/BreadcrumbItem";
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const menus = [
+    {label: '语料', key: '/'},
+    {label: '配置', key: '/about'},
+];
 
 export const metadata: Metadata = {
   title: "Create Next App",
@@ -24,10 +23,37 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        {children}
+      <body>
+        <AntdRegistry>
+          <Layout>
+            <Header style={{ display: "flex", alignItems: "center" }}>
+              <div className="demo-logo" />
+              <Menu
+                theme="dark"
+                mode="horizontal"
+                defaultSelectedKeys={["2"]}
+                items={menus}
+                style={{ flex: 1, minWidth: 0 }}
+              />
+            </Header>
+            <Content style={{ padding: "0 48px" }}>
+              <div
+                style={{
+                    marginTop: "16px",
+                  background: "#fff",
+                  minHeight: 280,
+                  padding: 24,
+                  borderRadius: "2px",
+                }}
+              >
+                {children}
+              </div>
+            </Content>
+            <Footer style={{ textAlign: "center" }}>
+              EDAP FE ©{new Date().getFullYear()} Created by zhuwei
+            </Footer>
+          </Layout>
+        </AntdRegistry>
       </body>
     </html>
   );
