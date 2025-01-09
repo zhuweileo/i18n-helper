@@ -34,15 +34,23 @@ export default function Home() {
   const [deletingRecord, setDeletingRecord] = useState<DataType | null>(null);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [previewTexts, setPreviewTexts] = useState<string[]>([]);
-  const [isCleanupModalOpen, setIsCleanupModalOpen] = useState(false);
-  const [cleanupTexts, setCleanupTexts] = useState<string[]>([]);
   const [isCleanupPreviewModalOpen, setIsCleanupPreviewModalOpen] = useState(false);
   const [cleanupPreviewTexts, setCleanupPreviewTexts] = useState<string[]>([]);
+  const [searchText, setSearchText] = useState('');
 
-  const fetchData = async (page: number = 1, pageSize: number = 10) => {
+  const fetchData = async (page: number = 1, pageSize: number = 10, search: string = searchText) => {
     try {
       setLoading(true);
-      const response = await fetch(`/api/corpus?page=${page}&pageSize=${pageSize}`);
+      const searchParams = new URLSearchParams({
+        page: page.toString(),
+        pageSize: pageSize.toString(),
+      });
+      
+      if (search) {
+        searchParams.append('search', search);
+      }
+
+      const response = await fetch(`/api/corpus?${searchParams.toString()}`);
       const result = await response.json();
       
       if (result.data) {
@@ -251,6 +259,11 @@ export default function Home() {
     }
   };
 
+  const handleSearch = () => {
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize);
+  };
+
   const columns: ColumnsType<DataType> = [
     {
       title: '中文语料',
@@ -284,6 +297,14 @@ export default function Home() {
           <Button onClick={handleCleanupClick}>
             清理旧文案
           </Button>
+          <Input.Search
+            placeholder="搜索中英文语料..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            onSearch={handleSearch}
+            style={{ width: 300 }}
+            enterButton
+          />
         </Space>
       </div>
 

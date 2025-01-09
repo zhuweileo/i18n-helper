@@ -121,6 +121,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
     const pageSize = parseInt(searchParams.get('pageSize') || '10');
+    const searchText = searchParams.get('search') || '';
 
     const allData = parseCorpusFile();
     
@@ -131,12 +132,22 @@ export async function GET(request: Request) {
       );
     }
 
+    // 如果有搜索文本，过滤数据
+    let filteredData = allData;
+    if (searchText) {
+      const searchLower = searchText.toLowerCase();
+      filteredData = allData.filter(item => 
+        item.chinese.toLowerCase().includes(searchLower) ||
+        item.english.toLowerCase().includes(searchLower)
+      );
+    }
+
     // 计算分页数据
-    const total = allData.length;
+    const total = filteredData.length;
     const totalPages = Math.ceil(total / pageSize);
     const startIndex = (page - 1) * pageSize;
     const endIndex = startIndex + pageSize;
-    const data = allData.slice(startIndex, endIndex);
+    const data = filteredData.slice(startIndex, endIndex);
 
     return NextResponse.json({
       data,
@@ -232,4 +243,4 @@ export async function PUT(request: Request) {
       { status: 500 }
     );
   }
-} 
+}
