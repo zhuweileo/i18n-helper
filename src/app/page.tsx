@@ -18,6 +18,12 @@ interface PaginationType {
   totalPages: number;
 }
 
+interface BatchTranslateItem {
+  id: number;
+  chinese: string;
+  english: string;
+}
+
 export default function Home() {
   const [data, setData] = useState<DataType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +47,11 @@ export default function Home() {
   const [translatingRecord, setTranslatingRecord] = useState<DataType | null>(null);
   const [translatedText, setTranslatedText] = useState('');
   const [isTranslating, setIsTranslating] = useState(false);
+  const [isBatchTranslateModalOpen, setIsBatchTranslateModalOpen] = useState(false);
+  const [selectedRows, setSelectedRows] = useState<DataType[]>([]);
+  const [batchTranslating, setBatchTranslating] = useState(false);
+  const [batchTranslateItems, setBatchTranslateItems] = useState<BatchTranslateItem[]>([]);
+  const [isBatchTranslating, setIsBatchTranslating] = useState(false);
 
   const fetchData = async (page: number = 1, pageSize: number = 10, search: string = searchText) => {
     try {
@@ -333,6 +344,101 @@ export default function Home() {
     }
   };
 
+  const handleBatchTranslateClick = async () => {
+    try {
+      setLoading(true);
+      // 获取未翻译的语料列表
+      const response = await fetch('/api/corpus/translate/batch/preview');
+      
+      if (response.ok) {
+        const result = await response.json();
+        if (result.items.length === 0) {
+          message.info('没有需要翻译的语料');
+          return;
+        }
+        setBatchTranslateItems(result.items);
+        setIsBatchTranslateModalOpen(true);
+      } else {
+        throw new Error('获取未翻译语料失败');
+      }
+    } catch (error) {
+      console.error('获取未翻译语料失败:', error);
+      message.error('获取未翻译语料失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBatchTranslate = async () => {
+    try {
+      setIsBatchTranslating(true);
+      
+      // 调用批量翻译接口
+      const response = await fetch('/api/corpus/translate/batch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          items: batchTranslateItems.map(item => ({
+            id: item.id,
+            text: item.chinese
+          }))
+        }),
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        // 更新翻译结果到状态
+        setBatchTranslateItems(prev => 
+          prev.map(item => ({
+            ...item,
+            english: result.translations[item.id] || item.english
+          }))
+        );
+      } else {
+        throw new Error('批量翻译失败');
+      }
+    } catch (error) {
+      console.error('批量翻译失败:', error);
+      message.error('批量翻译失败');
+    } finally {
+      setIsBatchTranslating(false);
+    }
+  };
+
+  const handleBatchTranslateSubmit = async () => {
+    try {
+      setIsBatchTranslating(true);
+      
+      // 调用更新接口
+      const response = await fetch('/api/corpus/translate/batch/update', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          items: batchTranslateItems
+        }),
+      });
+
+      if (response.ok) {
+        message.success('更新成功');
+        setIsBatchTranslateModalOpen(false);
+        setBatchTranslateItems([]);
+        // 刷新数据
+        fetchData(pagination.current, pagination.pageSize);
+      } else {
+        throw new Error('更新失败');
+      }
+    } catch (error) {
+      console.error('更新失败:', error);
+      message.error('更新失败');
+    } finally {
+      setIsBatchTranslating(false);
+    }
+  };
+
   const columns: ColumnsType<DataType> = [
     {
       title: '中文语料',
@@ -366,6 +472,9 @@ export default function Home() {
           </Button>
           <Button onClick={handleCleanupClick}>
             清理旧文案
+          </Button>
+          <Button onClick={handleBatchTranslateClick}>
+            批量翻译
           </Button>
           <Input.Search
             placeholder="搜索中英文语料..."
@@ -510,6 +619,54 @@ export default function Home() {
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        title="批量翻译"
+        open={isBatchTranslateModalOpen}
+        onOk={handleBatchTranslateSubmit}
+        onCancel={() => {
+          setIsBatchTranslateModalOpen(false);
+          setBatchTranslateItems([]);
+        }}
+        width={800}
+        okText="确认更新"
+        cancelText="取消"
+        confirmLoading={isBatchTranslating}
+      >
+        <div style={{ marginBottom: 16 }}>
+          <Button 
+            type="primary" 
+            onClick={handleBatchTranslate}
+            loading={isBatchTranslating}
+            disabled={batchTranslateItems.length === 0}
+          >
+            开始翻译
+          </Button>
+        </div>
+        <div style={{ maxHeight: '500px', overflow: 'auto' }}>
+          {batchTranslateItems.map((item, index) => (
+            <div key={item.id} style={{ marginBottom: 16, padding: 16, border: '1px solid #f0f0f0' }}>
+              <div style={{ marginBottom: 8 }}>
+                <strong>原文：</strong>
+                <div>{item.chinese}</div>
+              </div>
+              <div>
+                <strong>翻译：</strong>
+                <Input.TextArea
+                  value={item.english}
+                  onChange={(e) => {
+                    const newItems = [...batchTranslateItems];
+                    newItems[index].english = e.target.value;
+                    setBatchTranslateItems(newItems);
+                  }}
+                  autoSize={{ minRows: 2, maxRows: 4 }}
+                  style={{ marginTop: 8 }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
       </Modal>
     </div>
   );
