@@ -1,101 +1,237 @@
-import Image from "next/image";
+'use client';
+import { Table, Space, Button, Modal, Form, Input } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { useEffect, useState } from 'react';
+
+interface DataType {
+  key: string;
+  id: number;
+  chinese: string;
+  english: string;
+}
+
+interface PaginationType {
+  current: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [data, setData] = useState<DataType[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<DataType | null>(null);
+  const [form] = Form.useForm();
+  const [pagination, setPagination] = useState<PaginationType>({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+    totalPages: 0
+  });
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletingRecord, setDeletingRecord] = useState<DataType | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+  const fetchData = async (page: number = 1, pageSize: number = 10) => {
+    try {
+      setLoading(true);
+      const response = await fetch(`/api/corpus?page=${page}&pageSize=${pageSize}`);
+      const result = await response.json();
+      
+      if (result.data) {
+        const formattedData = result.data.map((item: DataType) => ({
+          ...item,
+          key: item.id.toString()
+        }));
+        
+        setData(formattedData);
+        setPagination(prev => ({
+          ...prev,
+          ...result.pagination
+        }));
+      }
+    } catch (error) {
+      console.error('获取数据失败:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const handleEdit = (record: DataType) => {
+    setEditingRecord(record);
+    form.setFieldsValue({
+      chinese: record.chinese,
+      english: record.english,
+    });
+    setIsEditModalOpen(true);
+  };
+
+  const handleEditSubmit = async () => {
+    try {
+      const values = await form.validateFields();
+      if (!editingRecord) return;
+
+      const response = await fetch(`/api/corpus`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          id: editingRecord.id,
+          ...values,
+        }),
+      });
+
+      if (response.ok) {
+        // 更新本地数据
+        const newData = data.map(item => 
+          item.id === editingRecord.id ? { ...item, ...values } : item
+        );
+        setData(newData);
+        setIsEditModalOpen(false);
+        form.resetFields();
+      } else {
+        Modal.error({
+          title: '更新失败',
+          content: '无法更新语料数据',
+        });
+      }
+    } catch (error) {
+      console.error('更新失败:', error);
+    }
+  };
+
+  const handleDelete = (record: DataType) => {
+    setDeletingRecord(record);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteSubmit = async () => {
+    if (!deletingRecord) return;
+
+    try {
+      const response = await fetch(`/api/corpus?id=${deletingRecord.id}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        // 更新本地数据
+        const newData = data.filter(item => item.id !== deletingRecord.id);
+        setData(newData);
+        setIsDeleteModalOpen(false);
+        
+        // 如果当前页没有数据了，加载上一页
+        if (newData.length === 0 && pagination.current > 1) {
+          fetchData(pagination.current - 1, pagination.pageSize);
+        } else {
+          // 重新加载当前页
+          fetchData(pagination.current, pagination.pageSize);
+        }
+      } else {
+        Modal.error({
+          title: '删除失败',
+          content: '无法删除语料数据',
+        });
+      }
+    } catch (error) {
+      console.error('删除失败:', error);
+      Modal.error({
+        title: '删除失败',
+        content: '删除语料数据时发生错误',
+      });
+    }
+  };
+
+  const columns: ColumnsType<DataType> = [
+    {
+      title: '中文语料',
+      dataIndex: 'chinese',
+      key: 'chinese',
+    },
+    {
+      title: '英文语料',
+      dataIndex: 'english',
+      key: 'english',
+    },
+    {
+      title: '操作',
+      key: 'action',
+      render: (_, record) => (
+        <Space size="middle">
+          <Button type="primary" onClick={() => handleEdit(record)}>编辑</Button>
+          <Button danger onClick={() => handleDelete(record)}>删除</Button>
+        </Space>
+      ),
+    }
+  ];
+
+  return (
+    <div>
+      <Table 
+        columns={columns} 
+        dataSource={data} 
+        loading={loading}
+        pagination={{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          onChange: (page, pageSize) => fetchData(page, pageSize),
+          showSizeChanger: true,
+          showTotal: (total) => `共 ${total} 条`,
+        }}
+      />
+
+      <Modal
+        title="编辑语料"
+        open={isEditModalOpen}
+        onOk={handleEditSubmit}
+        onCancel={() => {
+          setIsEditModalOpen(false);
+          form.resetFields();
+        }}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+        >
+          <Form.Item
+            name="chinese"
+            label="中文语料"
+            rules={[{ required: true, message: '请输入中文语料' }]}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <Input />
+          </Form.Item>
+          <Form.Item
+            name="english"
+            label="英文语料"
+            rules={[{ required: true, message: '请输入英文语料' }]}
           >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+            <Input />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="删除语料"
+        open={isDeleteModalOpen}
+        onOk={handleDeleteSubmit}
+        onCancel={() => setIsDeleteModalOpen(false)}
+        okText="确认"
+        cancelText="取消"
+        okType="danger"
+      >
+        <p>确定要删除这条语料吗？</p>
+        {deletingRecord && (
+          <div style={{ marginTop: '16px' }}>
+            <p><strong>中文语料：</strong>{deletingRecord.chinese}</p>
+            <p><strong>英文语料：</strong>{deletingRecord.english}</p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
