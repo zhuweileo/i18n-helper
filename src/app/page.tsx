@@ -37,6 +37,10 @@ export default function Home() {
   const [isCleanupPreviewModalOpen, setIsCleanupPreviewModalOpen] = useState(false);
   const [cleanupPreviewTexts, setCleanupPreviewTexts] = useState<string[]>([]);
   const [searchText, setSearchText] = useState('');
+  const [isTranslateModalOpen, setIsTranslateModalOpen] = useState(false);
+  const [translatingRecord, setTranslatingRecord] = useState<DataType | null>(null);
+  const [translatedText, setTranslatedText] = useState('');
+  const [isTranslating, setIsTranslating] = useState(false);
 
   const fetchData = async (page: number = 1, pageSize: number = 10, search: string = searchText) => {
     try {
@@ -264,6 +268,71 @@ export default function Home() {
     fetchData(1, pagination.pageSize);
   };
 
+  const handleTranslate = async (record: DataType) => {
+    try {
+      setTranslatingRecord(record);
+      setIsTranslating(true);
+      
+      const response = await fetch('/api/corpus/translate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          text: record.chinese
+        }),
+      });
+
+      const result = await response.json();
+      
+      if (response.ok) {
+        setTranslatedText(result.translation);
+        setIsTranslateModalOpen(true);
+      } else {
+        throw new Error(result.error || '翻译失败');
+      }
+    } catch (error) {
+      console.error('翻译失败:', error);
+      message.error('翻译失败');
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
+  const handleTranslateSubmit = async () => {
+    if (!translatingRecord) return;
+    
+    try {
+      setIsTranslating(true);
+      
+      // 调用更新 API
+      const response = await fetch('/api/corpus/translate/update', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          text: translatingRecord.chinese,
+          translation: translatedText
+        }),
+      });
+      
+      if (response.ok) {
+        message.success('更新成功');
+        setIsTranslateModalOpen(false);
+        // 刷新数据
+        fetchData(pagination.current, pagination.pageSize);
+      } else {
+        throw new Error('更新失败');
+      }
+    } catch (error) {
+      console.error('更新失败:', error);
+      message.error('更新失败');
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
   const columns: ColumnsType<DataType> = [
     {
       title: '中文语料',
@@ -281,6 +350,7 @@ export default function Home() {
       render: (_, record) => (
         <Space size="middle">
           <Button type="primary" onClick={() => handleEdit(record)}>编辑</Button>
+          <Button onClick={() => handleTranslate(record)}>翻译</Button>
           <Button danger onClick={() => handleDelete(record)}>删除</Button>
         </Space>
       ),
@@ -412,6 +482,34 @@ export default function Home() {
         <div style={{ fontWeight: 'bold' }}>
           共 {cleanupPreviewTexts.length} 条文案
         </div>
+      </Modal>
+
+      <Modal
+        title="翻译语料"
+        open={isTranslateModalOpen}
+        onOk={handleTranslateSubmit}
+        onCancel={() => setIsTranslateModalOpen(false)}
+        okText="确认"
+        cancelText="取消"
+        confirmLoading={isTranslating}
+      >
+        {translatingRecord && (
+          <div style={{ margin: '24px 0' }}>
+            <div style={{ marginBottom: 16 }}>
+              <strong>原文：</strong>
+              <div style={{ marginTop: 8 }}>{translatingRecord.chinese}</div>
+            </div>
+            <div>
+              <strong>翻译：</strong>
+              <Input.TextArea
+                value={translatedText}
+                onChange={(e) => setTranslatedText(e.target.value)}
+                autoSize={{ minRows: 3, maxRows: 6 }}
+                style={{ marginTop: 8 }}
+              />
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

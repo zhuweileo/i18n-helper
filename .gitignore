@@ -43,3 +43,6 @@ next-env.d.ts
 # 测试文件
 console.offline.en-us.js
 i18n
+
+# Config
+i18n-helper.config.ts
