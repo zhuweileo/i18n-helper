@@ -1,7 +1,8 @@
 'use client';
-import { Table, Space, Button, Modal, Form, Input } from 'antd';
+import { Table, Space, Button, Modal, Form, Input, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
+import '@ant-design/v5-patch-for-react-19';
 
 interface DataType {
   key: string;
@@ -31,6 +32,12 @@ export default function Home() {
   });
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deletingRecord, setDeletingRecord] = useState<DataType | null>(null);
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+  const [previewTexts, setPreviewTexts] = useState<string[]>([]);
+  const [isCleanupModalOpen, setIsCleanupModalOpen] = useState(false);
+  const [cleanupTexts, setCleanupTexts] = useState<string[]>([]);
+  const [isCleanupPreviewModalOpen, setIsCleanupPreviewModalOpen] = useState(false);
+  const [cleanupPreviewTexts, setCleanupPreviewTexts] = useState<string[]>([]);
 
   const fetchData = async (page: number = 1, pageSize: number = 10) => {
     try {
@@ -94,14 +101,13 @@ export default function Home() {
         setData(newData);
         setIsEditModalOpen(false);
         form.resetFields();
+        message.success('更新成功');
       } else {
-        Modal.error({
-          title: '更新失败',
-          content: '无法更新语料数据',
-        });
+        message.error('无法更新语料数据');
       }
     } catch (error) {
       console.error('更新失败:', error);
+      message.error('更新失败');
     }
   };
 
@@ -123,6 +129,7 @@ export default function Home() {
         const newData = data.filter(item => item.id !== deletingRecord.id);
         setData(newData);
         setIsDeleteModalOpen(false);
+        message.success('删除成功');
         
         // 如果当前页没有数据了，加载上一页
         if (newData.length === 0 && pagination.current > 1) {
@@ -132,17 +139,115 @@ export default function Home() {
           fetchData(pagination.current, pagination.pageSize);
         }
       } else {
-        Modal.error({
-          title: '删除失败',
-          content: '无法删除语料数据',
-        });
+        message.error('无法删除语料数据');
       }
     } catch (error) {
       console.error('删除失败:', error);
-      Modal.error({
-        title: '删除失败',
-        content: '删除语料数据时发生错误',
+      message.error('删除语料数据时发生错误');
+    }
+  };
+
+  const handleImportClick = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/corpus/import/preview');
+      
+      if (response.ok) {
+        const result = await response.json();
+        if (result.count === 0) {
+          message.info('i18n 目录下的所有文案都已经导入，没有新的文案需要导入。');
+          return;
+        }
+        setPreviewTexts(result.texts);
+        setIsPreviewModalOpen(true);
+      } else {
+        message.error('获取预览数据时发生错误');
+      }
+    } catch (error) {
+      console.error('预览失败:', error);
+      message.error('获取预览数据时发生错误');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleImport = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/corpus/import', {
+        method: 'POST',
       });
+
+      if (response.ok) {
+        const result = await response.json();
+        message.success(`成功导入 ${result.importCount} 条新文案`);
+        setIsPreviewModalOpen(false);
+        // 导入成功后，重置到第一页并刷新数据
+        setPagination(prev => ({
+          ...prev,
+          current: 1
+        }));
+        fetchData(1, pagination.pageSize);
+      } else {
+        message.error('导入文案时发生错误');
+      }
+    } catch (error) {
+      console.error('导入失败:', error);
+      message.error('导入文案时发生错误');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCleanupClick = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/corpus/cleanup/preview');
+      
+      if (response.ok) {
+        const result = await response.json();
+        if (result.count === 0) {
+          message.info('当前语料库是最新的，没有需要清理的旧文案。');
+          return;
+        }
+        setCleanupPreviewTexts(result.texts);
+        setIsCleanupPreviewModalOpen(true);
+      } else {
+        message.error('获取预览数据时发生错误');
+      }
+    } catch (error) {
+      console.error('预览失败:', error);
+      message.error('获取预览数据时发生错误');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCleanup = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/corpus/cleanup', {
+        method: 'POST',
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        setIsCleanupPreviewModalOpen(false);
+        message.success(`成功清理 ${result.count} 条旧文案`);
+        // 刷新数据
+        setPagination(prev => ({
+          ...prev,
+          current: 1
+        }));
+        fetchData(1, pagination.pageSize);
+      } else {
+        message.error('清理旧语料时发生错误');
+      }
+    } catch (error) {
+      console.error('清理失败:', error);
+      message.error('清理旧语料时发生错误');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -171,6 +276,17 @@ export default function Home() {
 
   return (
     <div>
+      <div style={{ marginBottom: 16 }}>
+        <Space>
+          <Button type="primary" onClick={handleImportClick}>
+            导入新文案
+          </Button>
+          <Button onClick={handleCleanupClick}>
+            清理旧文案
+          </Button>
+        </Space>
+      </div>
+
       <Table 
         columns={columns} 
         dataSource={data} 
@@ -231,6 +347,50 @@ export default function Home() {
             <p><strong>英文语料：</strong>{deletingRecord.english}</p>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        title="待导入的文案"
+        open={isPreviewModalOpen}
+        onOk={handleImport}
+        onCancel={() => setIsPreviewModalOpen(false)}
+        width={800}
+        okText="确认导入"
+        cancelText="取消"
+      >
+        <div style={{ maxHeight: '400px', overflow: 'auto' }}>
+          {previewTexts.map((text, index) => (
+            <div key={index} style={{ padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
+              {text}
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: '16px', fontWeight: 'bold' }}>
+          共 {previewTexts.length} 条文案
+        </div>
+      </Modal>
+
+      <Modal
+        title="待清理的文案"
+        open={isCleanupPreviewModalOpen}
+        onOk={handleCleanup}
+        onCancel={() => setIsCleanupPreviewModalOpen(false)}
+        width={800}
+        okText="确认清理"
+        cancelText="取消"
+        okType="danger"
+      >
+        <div>以下文案将被清理：</div>
+        <div style={{ maxHeight: '400px', overflow: 'auto', margin: '16px 0' }}>
+          {cleanupPreviewTexts.map((text, index) => (
+            <div key={index} style={{ padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
+              {text}
+            </div>
+          ))}
+        </div>
+        <div style={{ fontWeight: 'bold' }}>
+          共 {cleanupPreviewTexts.length} 条文案
+        </div>
       </Modal>
     </div>
   );

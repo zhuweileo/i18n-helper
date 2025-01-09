@@ -13,15 +13,15 @@ function parseCorpusFile() {
 
     const content = fs.readFileSync(filePath, 'utf-8');
     
-    // 使用正则表达式直接匹配所有的键值对
-    const regex = /"([^"]+)":\s*"([^"]+)"/g;
+    // 使用正则表达式直接匹配所有的键值对，包括值为空的
+    const regex = /"([^"]+)"\s*:\s*"([^"]*)"/g;
     const matches = Array.from(content.matchAll(regex));
     
-    // 转换匹配结果为所需格式
+    // 转换匹配结果为所需格式，保留空值
     const result = matches.map((match, index) => ({
       id: index + 1,
       chinese: match[1],
-      english: match[2]
+      english: match[2]  // 即使是空字符串也保留
     }));
 
     return result;
