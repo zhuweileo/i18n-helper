@@ -1,61 +1,48 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
-
-function updateTranslationInFile(chinese: string, english: string): boolean {
-  try {
-    const filePath = path.join(process.cwd(), 'console.offline.en-us.js');
-    let content = fs.readFileSync(filePath, 'utf-8');
-
-    // 转义特殊字符，防止正则表达式匹配出错
-    const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const escapedChinese = escapeRegExp(chinese);
-    
-    // 匹配任意值的键值对（包括空值）
-    const regex = new RegExp(`"${escapedChinese}"\\s*:\\s*"[^"]*"`, 'g');
-    const replacement = `"${chinese}": "${english}"`;
-
-    if (!regex.test(content)) {
-      console.error('未找到匹配的键值对');
-      return false;
-    }
-
-    content = content.replace(regex, replacement);
-    fs.writeFileSync(filePath, content, 'utf-8');
-    return true;
-  } catch (error) {
-    console.error('更新文件失败:', error);
-    return false;
-  }
-}
+import { parseCorpusFile, writeCorpusFile } from '@/utils/corpus';
 
 export async function POST(request: Request) {
   try {
     const { text, translation } = await request.json();
-    
+
     if (!text || translation === undefined) {
       return NextResponse.json(
-        { error: '参数不完整' },
+        { error: 'Text and translation are required' },
         { status: 400 }
       );
     }
 
-    const success = updateTranslationInFile(text, translation);
+    const corpus = parseCorpusFile();
+    
+    // 创建一个新对象来保持顺序
+    const newCorpus: Record<string, string> = {};
+    let isUpdated = false;
 
-    if (!success) {
-      return NextResponse.json(
-        { error: '更新文件失败' },
-        { status: 500 }
-      );
+    // 遍历原对象，保持顺序
+    for (const [key, value] of Object.entries(corpus)) {
+      if (key === text) {
+        newCorpus[key] = translation;
+        isUpdated = true;
+      } else {
+        newCorpus[key] = value;
+      }
     }
 
+    // 如果是新的文本（不是更新），则添加到最后
+    if (!isUpdated) {
+      newCorpus[text] = translation;
+    }
+
+    writeCorpusFile(newCorpus);
     return NextResponse.json({ 
-      message: '更新成功'
+      success: true,
+      chinese: text,
+      english: translation
     });
   } catch (error) {
-    console.error('更新失败:', error);
+    console.error('更新翻译失败:', error);
     return NextResponse.json(
-      { error: '更新失败' },
+      { error: '更新翻译失败' },
       { status: 500 }
     );
   }

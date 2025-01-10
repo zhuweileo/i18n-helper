@@ -26,32 +26,30 @@ interface BatchTranslateItem {
 
 export default function Home() {
   const [data, setData] = useState<DataType[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [editingRecord, setEditingRecord] = useState<DataType | null>(null);
-  const [form] = Form.useForm();
+  const [loading, setLoading] = useState(false);
   const [pagination, setPagination] = useState<PaginationType>({
     current: 1,
     pageSize: 10,
     total: 0,
     totalPages: 0
   });
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [deletingRecord, setDeletingRecord] = useState<DataType | null>(null);
+  const [searchText, setSearchText] = useState('');
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<DataType | null>(null);
+  const [form] = Form.useForm();
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [previewTexts, setPreviewTexts] = useState<string[]>([]);
-  const [isCleanupPreviewModalOpen, setIsCleanupPreviewModalOpen] = useState(false);
-  const [cleanupPreviewTexts, setCleanupPreviewTexts] = useState<string[]>([]);
-  const [searchText, setSearchText] = useState('');
+  const [isCleanupModalOpen, setIsCleanupModalOpen] = useState(false);
+  const [cleanupTexts, setCleanupTexts] = useState<string[]>([]);
   const [isTranslateModalOpen, setIsTranslateModalOpen] = useState(false);
   const [translatingRecord, setTranslatingRecord] = useState<DataType | null>(null);
   const [translatedText, setTranslatedText] = useState('');
   const [isTranslating, setIsTranslating] = useState(false);
   const [isBatchTranslateModalOpen, setIsBatchTranslateModalOpen] = useState(false);
-  const [selectedRows, setSelectedRows] = useState<DataType[]>([]);
-  const [batchTranslating, setBatchTranslating] = useState(false);
   const [batchTranslateItems, setBatchTranslateItems] = useState<BatchTranslateItem[]>([]);
   const [isBatchTranslating, setIsBatchTranslating] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletingRecord, setDeletingRecord] = useState<DataType | null>(null);
 
   const fetchData = async (page: number = 1, pageSize: number = 10, search: string = searchText) => {
     try {
@@ -67,6 +65,7 @@ export default function Home() {
 
       const response = await fetch(`/api/corpus?${searchParams.toString()}`);
       const result = await response.json();
+      
       
       if (result.data) {
         const formattedData = result.data.map((item: DataType) => ({
@@ -233,8 +232,8 @@ export default function Home() {
           message.info('当前语料库是最新的，没有需要清理的旧文案。');
           return;
         }
-        setCleanupPreviewTexts(result.texts);
-        setIsCleanupPreviewModalOpen(true);
+        setCleanupTexts(result.texts);
+        setIsCleanupModalOpen(true);
       } else {
         message.error('获取预览数据时发生错误');
       }
@@ -255,8 +254,8 @@ export default function Home() {
 
       if (response.ok) {
         const result = await response.json();
-        setIsCleanupPreviewModalOpen(false);
-        message.success(`成功清理 ${result.count} 条旧文案`);
+        setIsCleanupModalOpen(false);
+        message.success(`成功清理 ${result.removedCount} 条旧文案`);
         // 刷新数据
         setPagination(prev => ({
           ...prev,
@@ -380,10 +379,7 @@ export default function Home() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          items: batchTranslateItems.map(item => ({
-            id: item.id,
-            text: item.chinese
-          }))
+          texts: batchTranslateItems.map(item => item.chinese)
         }),
       });
 
@@ -391,11 +387,12 @@ export default function Home() {
         const result = await response.json();
         // 更新翻译结果到状态
         setBatchTranslateItems(prev => 
-          prev.map(item => ({
+          prev.map((item, index) => ({
             ...item,
-            english: result.translations[item.id] || item.english
+            english: result.translations[index]
           }))
         );
+        message.success('翻译完成，请检查翻译结果后点击"确认更新"进行保存');
       } else {
         throw new Error('批量翻译失败');
       }
@@ -572,9 +569,9 @@ export default function Home() {
 
       <Modal
         title="待清理的文案"
-        open={isCleanupPreviewModalOpen}
+        open={isCleanupModalOpen}
         onOk={handleCleanup}
-        onCancel={() => setIsCleanupPreviewModalOpen(false)}
+        onCancel={() => setIsCleanupModalOpen(false)}
         width={800}
         okText="确认清理"
         cancelText="取消"
@@ -582,14 +579,14 @@ export default function Home() {
       >
         <div>以下文案将被清理：</div>
         <div style={{ maxHeight: '400px', overflow: 'auto', margin: '16px 0' }}>
-          {cleanupPreviewTexts.map((text, index) => (
+          {cleanupTexts.map((text, index) => (
             <div key={index} style={{ padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
               {text}
             </div>
           ))}
         </div>
         <div style={{ fontWeight: 'bold' }}>
-          共 {cleanupPreviewTexts.length} 条文案
+          共 {cleanupTexts.length} 条文案
         </div>
       </Modal>
 

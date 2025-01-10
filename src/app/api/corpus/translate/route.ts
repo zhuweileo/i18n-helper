@@ -1,17 +1,8 @@
 import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { getConfig } from '@/utils/config';
 
-// 动态导入根目录的配置文件
-const configPath = join(process.cwd(), 'i18n-helper.config.ts');
-const configContent = readFileSync(configPath, 'utf-8');
-// 从配置内容中提取配置对象
-const configMatch = configContent.match(/export\s+const\s+config\s*=\s*({[\s\S]*?});/);
-const config = configMatch ? eval(`(${configMatch[1]})`) : {
-  baseURL: 'https://api.deepseek.com',
-  apiKey: 'default-key'
-};
+const config = getConfig();
 
 const openai = new OpenAI({
   baseURL: config.baseURL,

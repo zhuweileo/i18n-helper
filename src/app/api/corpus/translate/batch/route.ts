@@ -1,97 +1,94 @@
 import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { getConfig } from '@/utils/config';
 
-// 动态导入根目录的配置文件
-const configPath = join(process.cwd(), 'i18n-helper.config.ts');
-const configContent = readFileSync(configPath, 'utf-8');
-const configMatch = configContent.match(/export\s+const\s+config\s*=\s*({[\s\S]*?});/);
-const config = configMatch ? eval(`(${configMatch[1]})`) : {
-  baseURL: 'https://api.deepseek.com',
-  apiKey: 'default-key'
-};
-
+const config = getConfig();
 const openai = new OpenAI({
   baseURL: config.baseURL,
   apiKey: config.apiKey,
 });
 
-async function translateText(text: string): Promise<string> {
+interface CompletionUsage {
+  completion_tokens: number;
+  prompt_tokens: number;
+  total_tokens: number;
+}
+
+async function translateTexts(texts: string[]): Promise<{ translations: string[], usage: CompletionUsage }> {
+  const DELIMITER = '-----';
+  
+  // 记录每个文本的空白符信息
+  const whitespaceInfo = texts.map(text => ({
+    leadingSpace: text.match(/^\s*/)?.[0] || '',
+    trailingSpace: text.match(/\s*$/)?.[0] || ''
+  }));
+  
+  // 去除首尾空白后的文本用于翻译
+  const trimmedTexts = texts.map(t => t.trim());
+  const batchText = trimmedTexts.join(DELIMITER);
+  
   const completion = await openai.chat.completions.create({
     messages: [
       {
         role: "system",
-        content: "你是一个专业的翻译助手，负责将中文翻译成英文。请保持翻译的准确性和专业性。"
+        content: `你是一个专业的翻译助手，负责将中文翻译成英文。请保持翻译的准确性和专业性。翻译结果之间使用${DELIMITER}分隔。`
       },
       {
         role: "user",
-        content: `请将以下中文翻译成英文：\n\n${text}`
+        content: `请将以下中文文本翻译成英文，翻译结果之间使用${DELIMITER}分隔：\n\n${batchText}`
       }
     ],
     model: "deepseek-chat",
   });
 
-  return completion.choices[0].message.content || '';
-}
+  const translation = completion.choices[0].message.content || '';
+  const usage = completion.usage || {
+    completion_tokens: 0,
+    prompt_tokens: 0,
+    total_tokens: 0
+  };
 
-function updateTranslationInFile(chinese: string, english: string): boolean {
-  try {
-    const filePath = join(process.cwd(), 'console.offline.en-us.js');
-    let content = readFileSync(filePath, 'utf-8');
+  console.log(translation);
+  // 分割并还原空白符格式
+  const translations = translation
+    .split(DELIMITER)
+    .map((t, i) => {
+      const trimmed = t.trim(); // 去除AI可能添加的空白符
+      return whitespaceInfo[i].leadingSpace + trimmed + whitespaceInfo[i].trailingSpace;
+    });
 
-    const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const escapedChinese = escapeRegExp(chinese);
-    const regex = new RegExp(`"${escapedChinese}"\\s*:\\s*"[^"]*"`, 'g');
-    const replacement = `"${chinese}": "${english}"`;
-
-    content = content.replace(regex, replacement);
-    writeFileSync(filePath, content, 'utf-8');
-    return true;
-  } catch (error) {
-    console.error('更新文件失败:', error);
-    return false;
+  if (translations.length !== texts.length) {
+    throw new Error('Translation count mismatch');
   }
+
+  return {
+    translations,
+    usage
+  };
 }
 
 export async function POST(request: Request) {
   try {
-    const { items } = await request.json();
+    const { texts } = await request.json();
     
-    if (!Array.isArray(items) || items.length === 0) {
+    if (!Array.isArray(texts) || texts.length === 0) {
       return NextResponse.json(
-        { error: '参数错误' },
+        { error: 'Texts array is required' },
         { status: 400 }
       );
     }
 
-    // 将所有文本合并成一个请求
-    const textsToTranslate = items.map(item => item.text).join('\n---\n');
+    const { translations, usage } = await translateTexts(texts);
 
-    const completion = await openai.chat.completions.create({
-      messages: [
-        {
-          role: "system",
-          content: "你是一个专业的翻译助手。请将提供的中文文本翻译成英文。每个文本由 ---分隔，请保持相同的分隔并按顺序翻译。"
-        },
-        {
-          role: "user",
-          content: textsToTranslate
-        }
-      ],
-      model: "deepseek-chat",
+    if (translations.length !== texts.length) {
+      throw new Error('Translation count mismatch');
+    }
+
+    return NextResponse.json({ 
+      success: true,
+      translations,
+      usage
     });
-
-    const translation = completion.choices[0].message.content || '';
-    const translations = translation.split('---').map(t => t.trim());
-    
-    // 将翻译结果与ID对应
-    const translationMap = items.reduce((acc, item, index) => {
-      acc[item.id] = translations[index] || '';
-      return acc;
-    }, {} as Record<number, string>);
-
-    return NextResponse.json({ translations: translationMap });
   } catch (error) {
     console.error('批量翻译失败:', error);
     return NextResponse.json(

@@ -1,27 +1,25 @@
 import { NextResponse } from 'next/server';
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { parseCorpusFile } from '@/utils/corpus';
 
 export async function GET() {
   try {
-    const filePath = join(process.cwd(), 'console.offline.en-us.js');
-    const content = readFileSync(filePath, 'utf-8');
-    
-    // 匹配值为空的键值对
-    const regex = /"([^"]+)"\s*:\s*""/g;
-    const matches = Array.from(content.matchAll(regex));
-    
-    const items = matches.map((match, index) => ({
-      id: index + 1,
-      chinese: match[1],
-      english: ''
-    }));
+    const corpus = parseCorpusFile();
+    const emptyTranslations = Object.entries(corpus)
+      .filter(([, value]) => !value || value.trim() === '')
+      .map(([chinese], index) => ({
+        id: index + 1,
+        chinese,
+        english: ''
+      }));
 
-    return NextResponse.json({ items });
+    return NextResponse.json({ 
+      items: emptyTranslations,
+      count: emptyTranslations.length
+    });
   } catch (error) {
-    console.error('获取未翻译语料失败:', error);
+    console.error('获取待翻译文本失败:', error);
     return NextResponse.json(
-      { error: '获取未翻译语料失败' },
+      { error: '获取待翻译文本失败' },
       { status: 500 }
     );
   }
