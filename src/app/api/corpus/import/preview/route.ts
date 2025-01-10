@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { getConfig } from '@/utils/config';
+import { getI18nDir } from '@/utils/config';
 import { parseCorpusFile } from '@/utils/corpus';
 
 // 从 .po 文件中提取未翻译的中文文案
@@ -41,7 +41,7 @@ function getExistingTexts(): string[] {
 export async function GET() {
   try {
     // 1. 获取所有 .po 文件
-    const i18nDir = join(process.cwd(), getConfig().i18nDir);
+    const i18nDir = getI18nDir();
     const files = readdirSync(i18nDir)
       .filter(file => file.endsWith('.po'));
 

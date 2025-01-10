@@ -9,7 +9,7 @@ interface Config {
 }
 
 export function getConfig(): Config {
-  const configPath = join(process.cwd(), 'i18n-helper.config.ts');
+  const configPath = join(process.env.USER_CONFIG_PATH, 'i18n-helper.config.ts');
   const configContent = readFileSync(configPath, 'utf-8');
   const configMatch = configContent.match(/export\s+const\s+config\s*=\s*({[\s\S]*?});/);
   
@@ -22,5 +22,9 @@ export function getConfig(): Config {
 }
 
 export function getCorpusPath(): string {
-  return join(process.cwd(), getConfig().corpusPath);
+  return join(process.env.USER_CONFIG_PATH, getConfig().corpusPath);
 } 
+
+export function getI18nDir(): string {
+    return join(process.env.USER_CONFIG_PATH, getConfig().i18nDir);
+}

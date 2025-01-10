@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { getConfig } from '@/utils/config';
+import { getI18nDir } from '@/utils/config';
 import { parseCorpusFile, writeCorpusFile } from '@/utils/corpus';
 
 // 从 .po 文件中提取所有中文文案
 function extractAllTexts(): Set<string> {
   const texts = new Set<string>();
-  const i18nDir = join(process.cwd(), getConfig().i18nDir);
+  const i18nDir = getI18nDir();
   
   try {
     const files = readdirSync(i18nDir)

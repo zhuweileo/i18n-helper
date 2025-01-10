@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readFileSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { getCorpusPath } from '@/utils/config';
 
 export async function POST(request: Request) {
   try {
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const filePath = join(process.cwd(), 'console.offline.en-us.js');
+    const filePath = getCorpusPath();
     let content = readFileSync(filePath, 'utf-8');
 
     for (const { chinese, english } of items) {

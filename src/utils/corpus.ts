@@ -8,23 +8,20 @@ export interface CorpusEntry {
   key: string;
 }
 
+let result: Record<string, string> = {};
 export function parseCorpusFile(): Record<string, string> {
   try {
     const filePath = getCorpusPath();
     const content = readFileSync(filePath, 'utf-8');
     
-    // 尝试匹配 return { ... } 格式
-    const match = content.match(/return\s*({[\s\S]*?})\s*}\)\)/);
-    if (match) {
-      const jsonStr = match[1];
-      return JSON.parse(jsonStr) as Record<string, string>;
-    }
-
-    // 如果上面的匹配失败，返回空对象
-    return {} as Record<string, string>;
+    let result = {};
+    new Function(content).call(result);
+    
+    // 尝试从不同的可能位置获取结果
+    return result.umdModule;
   } catch (error) {
     console.error('解析语料文件失败:', error);
-    return {} as Record<string, string>;
+    return {};
   }
 }
 

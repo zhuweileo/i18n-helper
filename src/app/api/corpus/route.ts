@@ -9,6 +9,8 @@ export async function GET(request: Request) {
     const search = searchParams.get('search') || '';
 
     const corpus = parseCorpusFile();
+    console.log('corpus',corpus);
+    
     
     // 将对象转换为客户端期望的格式
     const entries = corpusToEntries(corpus);
