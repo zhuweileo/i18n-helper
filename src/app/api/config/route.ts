@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import {join} from 'path';
 
-const CONFIG_FILE = join(process.env.USER_CONFIG_PATH, 'i18n-helper.config.ts');
+const CONFIG_FILE = join(process.env.USER_CONFIG_PATH || process.cwd(), 'i18n-helper.config.ts');
 
 export async function GET() {
   try {

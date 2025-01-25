@@ -7,7 +7,7 @@ const runNextServer = () => {
   const userDir = process.cwd();
   process.env.USER_CONFIG_PATH = userDir;
   // 启动 Next.js 服务
-  const nextProcess = spawn('npx', ['next', 'dev', '--turbopack'], {
+  const nextProcess = spawn('npx', ['next', 'start'], {
     cwd: projectDir,
     stdio: 'inherit', // 继承主进程的输入输出流
     env: process.env, // 传递当前环境变量

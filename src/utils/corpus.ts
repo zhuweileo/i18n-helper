@@ -8,13 +8,12 @@ export interface CorpusEntry {
   key: string;
 }
 
-let result: Record<string, string> = {};
 export function parseCorpusFile(): Record<string, string> {
   try {
     const filePath = getCorpusPath();
     const content = readFileSync(filePath, 'utf-8');
     
-    let result = {};
+    const result: { umdModule: Record<string, string> } = { umdModule: {} };
     new Function(content).call(result);
     
     // 尝试从不同的可能位置获取结果
