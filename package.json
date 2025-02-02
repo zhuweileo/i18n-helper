@@ -1,18 +1,13 @@
 {
-  "name": "@baidu/i18n-helper",
+  "name": "bigdata-i18n-helper",
   "version": "0.0.0-beta.1",
   "bin": {
     "i18n-helper": "./bin/cli.js"
   },
   "files": [
+    ".next",
     "bin",
-    "public",
-    "src",
-    "next.config.js",
     "i18n-helper.config.example.ts",
-    "postcss.config.mjs",
-    "tailwind.config.ts",
-    "tsconfig.json",
     "README.md"
   ],
   "scripts": {
