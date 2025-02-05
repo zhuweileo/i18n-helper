@@ -38,7 +38,7 @@ async function translateTexts(texts: string[]): Promise<{ translations: string[]
         content: `请将以下中文文本翻译成英文，翻译结果之间使用${DELIMITER}分隔：\n\n${batchText}`
       }
     ],
-    model: "deepseek-chat",
+    model: config.model,
   });
 
   const translation = completion.choices[0].message.content || '';

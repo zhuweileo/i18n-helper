@@ -4,6 +4,7 @@ import { join } from 'path';
 interface Config {
   baseURL: string;
   apiKey: string;
+  model: string;
   corpusPath: string;
   i18nDir: string;
 }

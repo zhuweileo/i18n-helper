@@ -7,6 +7,7 @@ import { SaveOutlined } from '@ant-design/icons';
 interface ConfigForm {
   baseURL: string;
   apiKey: string;
+  model: string;
   corpusPath: string;
   i18nDir: string;
 }
@@ -71,6 +72,14 @@ export default function ConfigPage() {
           rules={[{ required: true, message: '请输入 API 密钥' }]}
         >
           <Input.Password placeholder="请输入 API 密钥" />
+        </Form.Item>
+
+        <Form.Item
+          label="model"
+          name="model"
+          rules={[{ required: true, message: '请输入 model' }]}
+        >
+          <Input placeholder="请输入 model" />
         </Form.Item>
 
         <Form.Item

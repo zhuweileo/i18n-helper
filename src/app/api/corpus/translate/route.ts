@@ -31,7 +31,7 @@ export async function POST(request: Request) {
           content: `请将以下中文翻译成英文：\n\n${text}`
         }
       ],
-      model: "deepseek-chat",
+      model: config.model,
     });
 
     const translation = completion.choices[0].message.content || '';
