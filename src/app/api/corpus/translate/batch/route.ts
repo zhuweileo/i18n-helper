@@ -2,12 +2,6 @@ import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { getConfig } from '@/utils/config';
 
-const config = getConfig();
-const openai = new OpenAI({
-  baseURL: config.baseURL,
-  apiKey: config.apiKey,
-});
-
 interface CompletionUsage {
   completion_tokens: number;
   prompt_tokens: number;
@@ -15,6 +9,12 @@ interface CompletionUsage {
 }
 
 async function translateTexts(texts: string[]): Promise<{ translations: string[], usage: CompletionUsage }> {
+  const config = getConfig();
+  const openai = new OpenAI({
+    baseURL: config.baseURL,
+    apiKey: config.apiKey,
+  });
+
   const DELIMITER = '-----';
   
   // 记录每个文本的空白符信息
@@ -95,4 +95,4 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
-} 
+}

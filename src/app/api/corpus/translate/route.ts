@@ -2,13 +2,6 @@ import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { getConfig } from '@/utils/config';
 
-const config = getConfig();
-
-const openai = new OpenAI({
-  baseURL: config.baseURL,
-  apiKey: config.apiKey,
-});
-
 export async function POST(request: Request) {
   try {
     const { text } = await request.json();
@@ -19,6 +12,12 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const config = getConfig();
+    const openai = new OpenAI({
+      baseURL: config.baseURL,
+      apiKey: config.apiKey,
+    });
 
     const completion = await openai.chat.completions.create({
       messages: [
