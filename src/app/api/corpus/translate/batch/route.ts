@@ -48,7 +48,6 @@ async function translateTexts(texts: string[]): Promise<{ translations: string[]
     total_tokens: 0
   };
 
-  console.log(translation);
   // 分割并还原空白符格式
   const translations = translation
     .split(DELIMITER)

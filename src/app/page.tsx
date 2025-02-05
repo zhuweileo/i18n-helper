@@ -1,7 +1,8 @@
 'use client';
-import { Table, Space, Button, Modal, Form, Input, message } from 'antd';
+import { Table, Space, Button, Modal, Form, Input, message, Upload } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
+import { UploadOutlined } from '@ant-design/icons';
 import '@ant-design/v5-patch-for-react-19';
 
 interface DataType {
@@ -436,6 +437,35 @@ export default function Home() {
     }
   };
 
+  const handleExportClick = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/corpus/export', {
+        method: 'GET',
+      });
+  
+      if (!response.ok) {
+        throw new Error('导出失败');
+      }
+  
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `语料库_${new Date().toISOString().split('T')[0]}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      message.success('导出成功');
+    } catch (error) {
+      console.error('导出失败:', error);
+      message.error('导出Excel失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const columns: ColumnsType<DataType> = [
     {
       title: '中文语料',
@@ -473,6 +503,47 @@ export default function Home() {
           <Button onClick={handleBatchTranslateClick}>
             批量翻译
           </Button>
+          <Button onClick={handleExportClick}>
+            导出Excel
+          </Button>
+          <Upload
+            accept=".xlsx,.xls"
+            showUploadList={false}
+            beforeUpload={async (file) => {
+              try {
+                setLoading(true);
+                const formData = new FormData();
+                formData.append('file', file);
+
+                const response = await fetch('/api/corpus/import/excel', {
+                  method: 'POST',
+                  body: formData,
+                });
+
+                if (response.ok) {
+                  const result = await response.json();
+                  message.success(`成功导入 ${result.updateCount} 条文案`);
+                  // 刷新数据
+                  setPagination(prev => ({
+                    ...prev,
+                    current: 1
+                  }));
+                  fetchData(1, pagination.pageSize);
+                } else {
+                  const result = await response.json();
+                  message.error(result.error || '导入失败');
+                }
+              } catch (error) {
+                console.error('导入Excel失败:', error);
+                message.error('导入Excel文件失败');
+              } finally {
+                setLoading(false);
+              }
+              return false;
+            }}
+          >
+            <Button icon={<UploadOutlined />}>导入Excel</Button>
+          </Upload>
           <Input.Search
             placeholder="搜索中英文语料..."
             value={searchText}
