@@ -1,0 +1,8 @@
+---
+description: antd
+globs: 
+---
+
+# 规则
+
+- 请使用antd组件库完成功能，尽量减少html标签的使用

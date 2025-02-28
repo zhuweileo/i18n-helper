@@ -1,0 +1,9 @@
+---
+description: html标签
+globs: 
+alwaysApply: false
+---
+# 规则
+
+- 请使用html标签完成功能，不要使用第三方组件库
+
